@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이중언어 단어 짝맞추기 게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 3D 카드 뒤집기 애니메이션을 위한 유틸리티 클래스 */
+    .perspective-1000 { perspective: 1000px; }
+    .preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    
+    /* 폰트 설정 */
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+    body { font-family: 'Noto Sans KR', sans-serif; }
+  </style>
+</head>
+<body class="bg-blue-50 text-gray-800">
+
+  <!-- ==================== 메인 메뉴 뷰 ==================== -->
+  <div id="menu-view" class="min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full text-center">
+      <div class="flex justify-center mb-6">
+        <div class="bg-blue-100 p-4 rounded-full">
+          <!-- Globe Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-500">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            <path d="M2 12h20"></path>
+          </svg>
+        </div>
+      </div>
+      <h1 class="text-3xl font-bold text-gray-800 mb-2">단어 짝맞추기</h1>
+      <p class="text-gray-500 mb-8">배우고 싶은 언어를 선택하세요!</p>
+
+      <div class="space-y-4">
+        <button onclick="startGame('vietnamese')" class="w-full flex items-center justify-center gap-3 bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-6 rounded-2xl transition-all active:scale-95 shadow-md hover:shadow-lg">
+          <span class="text-2xl">🇻🇳</span>
+          <span class="text-xl">베트남어 - 한국어</span>
+        </button>
+        <button onclick="startGame('cambodian')" class="w-full flex items-center justify-center gap-3 bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-6 rounded-2xl transition-all active:scale-95 shadow-md hover:shadow-lg">
+          <span class="text-2xl">🇰🇭</span>
+          <span class="text-xl">캄보디아어 - 한국어</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 게임 플레이 뷰 ==================== -->
+  <div id="game-view" class="hidden min-h-screen flex flex-col items-center py-8 px-4">
+    <!-- 상단 헤더 -->
+    <div class="max-w-3xl w-full flex items-center justify-between mb-8 bg-white p-4 rounded-2xl shadow-sm">
+      <button onclick="showMenu()" class="flex items-center gap-2 text-gray-600 hover:text-blue-500 transition-colors font-medium">
+        <!-- ArrowLeft Icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 19-7-7 7-7"></path>
+          <path d="M19 12H5"></path>
+        </svg>
+        처음으로
+      </button>
+      
+      <div id="game-title" class="text-lg font-bold text-gray-800 flex items-center gap-2">
+        <!-- 동적으로 언어 제목 삽입 -->
+      </div>
+
+      <div class="flex gap-4 font-semibold text-gray-700">
+        <div class="bg-blue-100 px-3 py-1 rounded-lg flex items-center gap-1">
+          <!-- Clock Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="timer-display" class="text-blue-600">0:00</span>
+        </div>
+        <div class="bg-blue-100 px-3 py-1 rounded-lg">
+          시도: <span id="moves-display" class="text-blue-600">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 게임 보드 -->
+    <div id="card-grid" class="max-w-3xl w-full grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 perspective-1000">
+      <!-- 카드가 자바스크립트로 생성되어 여기에 추가됩니다. -->
+    </div>
+  </div>
+
+  <!-- ==================== 게임 오버 모달 ==================== -->
+  <div id="gameover-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 transition-opacity duration-300">
+    <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-100 transition-transform duration-300">
+      <div class="flex justify-center mb-4">
+        <div class="bg-yellow-100 p-4 rounded-full">
+          <!-- Trophy Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-500">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+            <path d="M4 22h16"></path>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+          </svg>
+        </div>
+      </div>
+      <h2 class="text-3xl font-bold text-gray-800 mb-2">최고예요! 🎉</h2>
+      <p class="text-gray-600 mb-6 text-lg">
+        <span id="final-time" class="font-bold text-blue-500"></span> 동안 총 <span id="final-moves" class="font-bold text-blue-500"></span>번의 시도로<br/>모든 단어를 맞췄어요!
+      </p>
+      <div class="flex gap-3">
+        <button onclick="showMenu()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-xl transition-colors">
+          메뉴로
+        </button>
+        <button onclick="restartGame()" class="flex-1 flex items-center justify-center gap-2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-xl transition-colors shadow-md">
+          <!-- Refresh Icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          다시 하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 자바스크립트 ==================== -->
+  <script>
+    // 단어 데이터베이스
+    const WORD_DATA = {
+      vietnamese: [
+        { ko: '학교', foreign: 'Trường học' },
+        { ko: '친구', foreign: 'Bạn bè' },
+        { ko: '가족', foreign: 'Gia đình' },
+        { ko: '사과', foreign: 'Táo' },
+        { ko: '선생님', foreign: 'Giáo viên' },
+        { ko: '책', foreign: 'Sách' },
+        { ko: '연필', foreign: 'Bút chì' },
+        { ko: '집', foreign: 'Nhà' },
+        { ko: '밥', foreign: 'Cơm' },
+        { ko: '물', foreign: 'Nước' }
+      ],
+      cambodian: [
+        { ko: '학교', foreign: 'សាលារៀន' },
+        { ko: '친구', foreign: 'មិត្តភក្តិ' },
+        { ko: '가족', foreign: 'គ្រួសារ' },
+        { ko: '사과', foreign: 'ផ្លែប៉ោម' },
+        { ko: '선생님', foreign: 'គ្រូបង្រៀន' },
+        { ko: '책', foreign: 'សៀវភៅ' },
+        { ko: '연필', foreign: 'ខ្មៅដៃ' },
+        { ko: '집', foreign: 'ផ្ទះ' },
+        { ko: '밥', foreign: 'បាយ' },
+        { ko: '물', foreign: 'ទឹក' }
+      ]
+    };
+
+    const PAIRS_TO_PLAY = 6; // 사용할 단어 쌍의 수
+
+    // 게임 상태 변수
+    let currentLanguage = null;
+    let cards = [];
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let moves = 0;
+    let isLocked = false;
+    let time = 0;
+    let timerInterval = null;
+
+    // DOM 요소
+    const menuView = document.getElementById('menu-view');
+    const gameView = document.getElementById('game-view');
+    const gameoverModal = document.getElementById('gameover-modal');
+    const cardGrid = document.getElementById('card-grid');
+    const timerDisplay = document.getElementById('timer-display');
+    const movesDisplay = document.getElementById('moves-display');
+    const gameTitle = document.getElementById('game-title');
+    const finalTime = document.getElementById('final-time');
+    const finalMoves = document.getElementById('final-moves');
+
+    // 시간 포맷 (MM:SS)
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    // 타이머 시작
+    function startTimer() {
+      stopTimer();
+      timerInterval = setInterval(() => {
+        time++;
+        timerDisplay.textContent = formatTime(time);
+      }, 1000);
+    }
+
+    // 타이머 정지
+    function stopTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+    }
+
+    // 화면 전환
+    function showMenu() {
+      stopTimer();
+      menuView.classList.remove('hidden');
+      gameView.classList.add('hidden');
+      gameoverModal.classList.add('hidden');
+    }
+
+    // 다시 하기
+    function restartGame() {
+      gameoverModal.classList.add('hidden');
+      startGame(currentLanguage);
+    }
+
+    // 게임 시작
+    function startGame(selectedLang) {
+      currentLanguage = selectedLang;
+      
+      // 상태 초기화
+      matchedPairs = 0;
+      moves = 0;
+      time = 0;
+      flippedCards = [];
+      isLocked = false;
+      
+      movesDisplay.textContent = moves;
+      timerDisplay.textContent = formatTime(time);
+      gameoverModal.classList.add('hidden');
+
+      // 헤더 제목 업데이트
+      if (currentLanguage === 'vietnamese') {
+        gameTitle.innerHTML = '<span class="text-2xl">🇻🇳</span>베트남어 모드';
+      } else {
+        gameTitle.innerHTML = '<span class="text-2xl">🇰🇭</span>캄보디아어 모드';
+      }
+
+      // 단어 섞기 및 뽑기
+      const allWords = [...WORD_DATA[currentLanguage]];
+      const shuffledWords = allWords.sort(() => 0.5 - Math.random()).slice(0, PAIRS_TO_PLAY);
+      
+      cards = [];
+      shuffledWords.forEach((word, index) => {
+        cards.push({ id: `ko-${index}`, text: word.ko, pairId: index, type: 'ko', isMatched: false });
+        cards.push({ id: `foreign-${index}`, text: word.foreign, pairId: index, type: 'foreign', isMatched: false });
+      });
+
+      // 덱 섞기
+      cards.sort(() => 0.5 - Math.random());
+
+      // 뷰 전환 및 화면 그리기
+      menuView.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      
+      renderCards();
+      startTimer();
+    }
+
+    // 카드 화면에 그리기
+    function renderCards() {
+      cardGrid.innerHTML = ''; // 기존 카드 지우기
+
+      cards.forEach((card, index) => {
+        // 외국어에 따른 색상 결정
+        const textColorClass = card.type === 'ko' 
+          ? 'text-gray-800' 
+          : (currentLanguage === 'vietnamese' ? 'text-green-700' : 'text-orange-700');
+
+        const cardHTML = `
+          <div class="relative w-full aspect-[4/3] sm:aspect-square cursor-pointer group" onclick="handleCardClick(${index})">
+            <div id="card-inner-${index}" class="w-full h-full transition-transform duration-500 relative preserve-3d shadow-md rounded-2xl hover:-translate-y-1">
+              
+              <!-- 뒷면 (물음표) -->
+              <div class="absolute inset-0 backface-hidden bg-white border-4 border-blue-100 rounded-2xl flex items-center justify-center">
+                <div class="text-blue-200 text-4xl sm:text-5xl font-bold">?</div>
+              </div>
+
+              <!-- 앞면 (단어) -->
+              <div id="card-front-${index}" class="absolute inset-0 backface-hidden rounded-2xl flex items-center justify-center p-2 text-center bg-white border-4 border-gray-100 rotate-y-180">
+                <span class="text-xl sm:text-2xl md:text-3xl font-bold break-keep ${textColorClass}">
+                  ${card.text}
+                </span>
+              </div>
+
+            </div>
+          </div>
+        `;
+        cardGrid.insertAdjacentHTML('beforeend', cardHTML);
+      });
+    }
+
+    // 카드 상태에 따른 시각적 업데이트
+    function updateBoardUI() {
+      cards.forEach((card, index) => {
+        const innerEl = document.getElementById(`card-inner-${index}`);
+        const frontEl = document.getElementById(`card-front-${index}`);
+        
+        const isFlipped = flippedCards.includes(index) || card.isMatched;
+
+        if (isFlipped) {
+          innerEl.classList.add('rotate-y-180');
+          innerEl.classList.remove('hover:-translate-y-1');
+        } else {
+          innerEl.classList.remove('rotate-y-180');
+          innerEl.classList.add('hover:-translate-y-1');
+        }
+
+        if (card.isMatched) {
+          frontEl.classList.remove('bg-white', 'border-gray-100');
+          frontEl.classList.add('bg-green-100', 'border-green-200');
+        } else {
+          frontEl.classList.add('bg-white', 'border-gray-100');
+          frontEl.classList.remove('bg-green-100', 'border-green-200');
+        }
+      });
+    }
+
+    // 카드 클릭 이벤트 핸들러
+    function handleCardClick(index) {
+      if (isLocked || flippedCards.includes(index) || cards[index].isMatched) return;
+
+      flippedCards.push(index);
+      updateBoardUI();
+
+      if (flippedCards.length === 2) {
+        isLocked = true;
+        moves++;
+        movesDisplay.textContent = moves;
+
+        const firstIndex = flippedCards[0];
+        const secondIndex = flippedCards[1];
+
+        if (cards[firstIndex].pairId === cards[secondIndex].pairId) {
+          // 짝이 맞은 경우
+          setTimeout(() => {
+            cards[firstIndex].isMatched = true;
+            cards[secondIndex].isMatched = true;
+            flippedCards = [];
+            matchedPairs++;
+            updateBoardUI();
+            isLocked = false;
+            
+            checkGameOver();
+          }, 500);
+        } else {
+          // 짝이 틀린 경우
+          setTimeout(() => {
+            flippedCards = [];
+            updateBoardUI();
+            isLocked = false;
+          }, 1000);
+        }
+      }
+    }
+
+    // 게임 종료 체크
+    function checkGameOver() {
+      if (matchedPairs === PAIRS_TO_PLAY) {
+        stopTimer();
+        setTimeout(() => {
+          finalTime.textContent = formatTime(time);
+          finalMoves.textContent = moves;
+          gameoverModal.classList.remove('hidden');
+        }, 500);
+      }
+    }
+  </script>
+</body>
+</html>
